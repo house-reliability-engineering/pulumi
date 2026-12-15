@@ -30,6 +30,7 @@ class Resource(pydantic.BaseModel):
         "sourcePosition",
     }
 
+    deletedWith: Optional[str] = None
     dependencies: Optional[List[str]] = pydantic.Field(default_factory=list)
     outputs: Optional[Mapping[str, Any]] = None
     parent: Optional[str] = None
@@ -61,6 +62,7 @@ class Resource(pydantic.BaseModel):
             self,
             handler,
             [
+                "deletedWith",
                 "dependencies",
                 "outputs",
                 "parent",
