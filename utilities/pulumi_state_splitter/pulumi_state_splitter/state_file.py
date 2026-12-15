@@ -37,13 +37,19 @@ def sorted_resources(
         # https://github.com/pulumi/pulumi/blob/91bcce1/pkg/resource/deploy/snapshot.go#L166
         if resource.parent:
             dependencies.append(resource.parent)
+        # https://github.com/pulumi/pulumi/blob/v3.256.0/pkg/resource/deploy/snapshot.go#L760
+        dependencies.extend(
+            urn
+            for urns in (resource.propertyDependencies or {}).values()
+            for urn in urns or []
+        )
         # https://github.com/pulumi/pulumi/blob/v3.256.0/pkg/resource/deploy/snapshot.go#L776
         if resource.deletedWith:
             dependencies.append(resource.deletedWith)
         # https://github.com/pulumi/pulumi/blob/v3.256.0/pkg/resource/deploy/snapshot.go#L792
         dependencies.extend(resource.replaceWith or [])
-        dependencies.sort()
-        for dependency in dependencies:
+        # property dependencies usually repeat the resource dependencies
+        for dependency in sorted(set(dependencies)):
             dependencies_first(urn2resource[dependency])
         output.setdefault(resource.urn, resource)
 

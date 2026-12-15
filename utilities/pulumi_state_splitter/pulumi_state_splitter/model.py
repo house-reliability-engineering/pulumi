@@ -34,6 +34,7 @@ class Resource(pydantic.BaseModel):
     dependencies: Optional[List[str]] = pydantic.Field(default_factory=list)
     outputs: Optional[Mapping[str, Any]] = None
     parent: Optional[str] = None
+    propertyDependencies: Optional[Mapping[str, Optional[List[str]]]] = None
     provider: Optional[str] = None
     replaceWith: Optional[List[str]] = None
     parent_resource: Optional["Resource"] = None
@@ -66,6 +67,7 @@ class Resource(pydantic.BaseModel):
                 "dependencies",
                 "outputs",
                 "parent",
+                "propertyDependencies",
                 "provider",
                 "replaceWith",
             ],
