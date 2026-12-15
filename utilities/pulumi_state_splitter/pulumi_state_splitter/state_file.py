@@ -37,6 +37,8 @@ def sorted_resources(
         # https://github.com/pulumi/pulumi/blob/91bcce1/pkg/resource/deploy/snapshot.go#L166
         if resource.parent:
             dependencies.append(resource.parent)
+        # https://github.com/pulumi/pulumi/blob/v3.256.0/pkg/resource/deploy/snapshot.go#L792
+        dependencies.extend(resource.replaceWith or [])
         dependencies.sort()
         for dependency in dependencies:
             dependencies_first(urn2resource[dependency])

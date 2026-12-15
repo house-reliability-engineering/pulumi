@@ -72,6 +72,24 @@ class TestStateFilePure(unittest.TestCase):
         ]
         self.assertEqual(got, want)
 
+    def test_sorted_resources_replace_with(self):
+        """Testing that resources come after the ones they are replaced with."""
+        got = [
+            resource.urn
+            for resource in pulumi_state_splitter.state_file.sorted_resources(
+                [
+                    pulumi_state_splitter.model.Resource(
+                        type="foo",
+                        urn="resource_0",
+                        replaceWith=["resource_2", "resource_1"],
+                    ),
+                    pulumi_state_splitter.model.Resource(type="foo", urn="resource_1"),
+                    pulumi_state_splitter.model.Resource(type="foo", urn="resource_2"),
+                ]
+            )
+        ]
+        self.assertEqual(got, ["resource_1", "resource_2", "resource_0"])
+
     def test_path(self):
         """Testing the `StateFile.path` property."""
         state_file = pulumi_state_splitter.state_file.StateFile(

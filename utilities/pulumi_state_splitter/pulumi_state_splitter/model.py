@@ -34,6 +34,7 @@ class Resource(pydantic.BaseModel):
     outputs: Optional[Mapping[str, Any]] = None
     parent: Optional[str] = None
     provider: Optional[str] = None
+    replaceWith: Optional[List[str]] = None
     parent_resource: Optional["Resource"] = None
     type: str
     urn: str
@@ -64,6 +65,7 @@ class Resource(pydantic.BaseModel):
                 "outputs",
                 "parent",
                 "provider",
+                "replaceWith",
             ],
         )
 
