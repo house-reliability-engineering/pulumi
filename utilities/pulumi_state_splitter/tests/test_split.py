@@ -1,5 +1,6 @@
 """Testing `pulumi_state_splitter.split`."""
 
+import json
 import pathlib
 import unittest
 
@@ -230,6 +231,43 @@ class TestStateDirFilesystem(util.TmpDirTest):
             state_dir.state,
             want,
         )
+
+    def test_state_v4_round_trip(self):
+        """Testing that splitting and unsplitting preserves a version 4 state."""
+        state = data.stack_state()
+        resources = state["checkpoint"]["latest"]["resources"]
+        for resource in resources:
+            resource.pop("sourcePosition", None)
+        resources[4]["dependencies"].sort()
+        resources[3].update(
+            refreshBeforeUpdate=True,
+            resourceHooks={"beforeCreate": ["test-hook"]},
+            taint=True,
+        )
+        resources[4]["replaceWith"] = [resources[3]["urn"]]
+        state.update(
+            features=["hooks", "refreshBeforeUpdate", "replaceWith", "taint"],
+            version=4,
+        )
+
+        state_file = pulumi_state_splitter.state_file.StateFile(
+            backend_dir=self._tmp_dir,
+            stack_name=data.STACK_NAME,
+        )
+        state_file.path.parent.mkdir(parents=True)
+        state_file.path.write_text(json.dumps(state))
+        state_file.load()
+        pulumi_state_splitter.split.StateDir.split_state_file(state_file)
+        self.assertFalse(state_file.path.exists())
+
+        state_dir = pulumi_state_splitter.split.StateDir(
+            backend_dir=self._tmp_dir,
+            stack_name=data.STACK_NAME,
+        )
+        state_dir.load()
+        state_dir.unsplit()
+
+        self.assertEqual(json.loads(state_file.path.read_text()), state)
 
     def test_load_outputs_only(self):
         """Testing that `StateDir.load` minimizes filesystem operations."""

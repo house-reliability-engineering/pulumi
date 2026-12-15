@@ -104,5 +104,16 @@ class State(pydantic.BaseModel):
         },
     }
 
+    @pydantic.model_serializer(mode="wrap")
+    def _serialize(self, handler):
+        return _skip_some_falsy_values(
+            self,
+            handler,
+            ["features"],
+        )
+
     checkpoint: Checkpoint
-    version: Literal[3]
+    # Pulumi bumps the version to 4 when the state uses any features listed here:
+    # https://github.com/pulumi/pulumi/blob/v3.256.0/sdk/go/common/apitype/core.go#L94
+    features: Optional[List[str]] = None
+    version: Literal[3, 4]
