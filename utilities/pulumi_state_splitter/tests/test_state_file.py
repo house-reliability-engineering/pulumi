@@ -10,6 +10,7 @@ import typeguard
 with typeguard.install_import_hook("pulumi_state_splitter"):
     import pulumi_state_splitter.model
     import pulumi_state_splitter.state_file
+    import pulumi_state_splitter.stored_state
 
 from . import data, util
 
@@ -138,6 +139,20 @@ class TestStateFilePure(unittest.TestCase):
         self.assertEqual(
             state_file.path,
             pathlib.Path("var/tmp/.pulumi/stacks/test-project/test-stack.json"),
+        )
+
+    def test_path_dots(self):
+        """Testing the `StateFile.path` property with dots in the stack name."""
+        state_file = pulumi_state_splitter.state_file.StateFile(
+            backend_dir=pathlib.Path("var/tmp"),
+            stack_name=pulumi_state_splitter.stored_state.StackName(
+                project="test-project",
+                stack="v1.2",
+            ),
+        )
+        self.assertEqual(
+            state_file.path,
+            pathlib.Path("var/tmp/.pulumi/stacks/test-project/v1.2.json"),
         )
 
 
