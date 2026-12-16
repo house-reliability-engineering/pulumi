@@ -425,6 +425,7 @@ class TestPulumiIntegration(util.TmpDirTest):
         for name in "deleted", "kept":
             self._create_stack(name, lambda: None).up()
         self._cli_run("split")
+        self.assertFalse((self._tmp_dir / ".pulumi").exists())
         kept = util.Directory.load(self._tmp_dir / self._PROJECT_NAME / "kept")
 
         command = [

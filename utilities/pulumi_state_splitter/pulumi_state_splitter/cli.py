@@ -85,6 +85,7 @@ def split(
     ):
         state_file.load()
         pulumi_state_splitter.split.StateDir.split_state_file(state_file)
+    pulumi_state_splitter.state_file.StateFile.clean_up(backend_dir, stacks_names)
 
 
 @_outputs
