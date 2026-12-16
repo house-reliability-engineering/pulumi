@@ -475,3 +475,16 @@ class TestUnsplitter(util.TmpDirTest):
 
         got = util.Directory.load(self._tmp_dir)
         data.multi_stack_split().compare(got, self)
+
+    def test_unsplitter_unexpected_state(self):
+        """Testing that `Unsplitter` fails on a state it did not process."""
+        with self.assertRaises(OSError):
+            with pulumi_state_splitter.split.Unsplitter(
+                backend_dir=self._tmp_dir,
+                stacks_names=data.MULTI_STACK_NAMES[:1],
+            ):
+                data.multi_stack_unsplit().save(self._tmp_dir)
+
+        # and that the state is still there
+        got = util.Directory.load(self._tmp_dir)[".pulumi"]["stacks"]
+        self.assertIn("test-stack-3.json", got["test-project-2"])

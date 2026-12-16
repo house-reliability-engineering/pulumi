@@ -206,9 +206,10 @@ class Unsplitter(pydantic.BaseModel):
             state_dir.unsplit()
 
     def __exit__(self, type_, value, traceback):
+        processed_stacks_names = None if self.outputs else self.stacks_names
         for state_file in pulumi_state_splitter.state_file.StateFile.find(
             self.backend_dir,
-            None if self.outputs else self.stacks_names,
+            processed_stacks_names,
         ):
             if (
                 self.stacks_names is not None
@@ -219,11 +220,13 @@ class Unsplitter(pydantic.BaseModel):
             state_file.load()
             StateDir.split_state_file(state_file)
 
+        pulumi_state_splitter.state_file.StateFile.clean_up(
+            self.backend_dir,
+            processed_stacks_names,
+        )
+
         pulumi_dir = self.backend_dir / ".pulumi"
         if pulumi_dir.exists():
-            for fn in (
-                "meta.yaml",
-                "meta.yaml.attrs",
-            ):
-                (pulumi_dir / fn).unlink(missing_ok=True)
+            # There is something we did not expect, possibly a state
+            # of another stack, so failing instead of ignoring it.
             pulumi_dir.rmdir()
