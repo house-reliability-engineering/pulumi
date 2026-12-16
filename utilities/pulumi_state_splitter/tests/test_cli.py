@@ -96,6 +96,33 @@ class TestCli(util.TmpDirTest):
 
         want.compare(got, self)
 
+    @parameterized.parameterized.expand(
+        [
+            [
+                [],
+                data.multi_stack_unsplit_deleted().merge(
+                    data.deleted_stack_leftovers()
+                ),
+                data.multi_stack_split_deleted().merge(data.pulumi_metadata()),
+            ],
+            [
+                ["-s", str(data.PROJECT1_STACK2)],
+                data.deleted_stack_leftovers(),
+                data.pulumi_metadata(),
+            ],
+            [
+                ["-s", str(data.PROJECT1_STACK1)],
+                data.deleted_stack_leftovers(),
+                data.deleted_stack_leftovers(),
+            ],
+        ]
+    )
+    def test_split_deleted(self, args, directory, want):
+        """Testing that `split` cleans up after the selected deleted stacks."""
+        directory.save(self._tmp_dir)
+        self._cli_run(["--backend-directory", self._tmp_dir, "split", *args])
+        want.compare(util.Directory.load(self._tmp_dir), self)
+
     def test_split_run(self):
         """Testing `pulumi_state_splitter.cli`, successful run command"""
         input_ = data.multi_stack_split()

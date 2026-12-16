@@ -206,6 +206,10 @@ class Unsplitter(pydantic.BaseModel):
             state_dir.unsplit()
 
     def __exit__(self, type_, value, traceback):
+        pulumi_state_splitter.state_file.StateFile.remove_deleted(
+            self.backend_dir,
+            self.stacks_names,
+        )
         for state_file in pulumi_state_splitter.state_file.StateFile.find(
             self.backend_dir,
             None if self.outputs else self.stacks_names,
