@@ -79,6 +79,7 @@ def split(
     stacks_names: Optional[Sequence["pulumi_state_splitter.stored_state.StackName"]],
 ):
     """Splits single Pulumi stack state files into multiple files each."""
+    pulumi_state_splitter.state_file.StateFile.remove_deleted(backend_dir, stacks_names)
     for state_file in pulumi_state_splitter.state_file.StateFile.find(
         backend_dir,
         stacks_names,

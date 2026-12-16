@@ -15,6 +15,10 @@ writing each resource to a separate file.
 It can also reverse the operation for ingestion of the
 state by the Pulumi command.
 
+When splitting, it also removes the files that Pulumi leaves behind
+in the `.pulumi` directory, including the backups of stacks
+deleted with `pulumi stack rm` or `pulumi destroy --remove`.
+
 ## Usage
 
 ```console

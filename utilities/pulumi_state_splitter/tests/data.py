@@ -85,6 +85,32 @@ def deleted_stack_leftovers() -> util.Directory:
     )
 
 
+def pulumi_metadata() -> util.Directory:
+    """The part of `deleted_stack_leftovers` which does not belong to any stack."""
+    pulumi_dir = deleted_stack_leftovers()[".pulumi"]
+    return util.Directory(
+        {
+            ".pulumi": {
+                name: pulumi_dir[name] for name in ("meta.yaml", "meta.yaml.attrs")
+            }
+        }
+    )
+
+
+def multi_stack_unsplit_deleted() -> util.Directory:
+    """`multi_stack_unsplit` after Pulumi deleted `PROJECT1_STACK2`."""
+    directory = multi_stack_unsplit()
+    del directory[".pulumi"]["stacks"]["test-project-1"]["test-stack-2.json"]
+    return directory
+
+
+def multi_stack_split_deleted() -> util.Directory:
+    """`multi_stack_split` without `PROJECT1_STACK2`."""
+    directory = multi_stack_split()
+    del directory["test-project-1"]["test-stack-2"]
+    return directory
+
+
 def outputs_only(state_json: str) -> str:
     """Strips a state file contents of resources other than the stack itself."""
     state = json.loads(state_json)
