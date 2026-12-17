@@ -1,0 +1,21 @@
+created: '1970-01-01T00:12:39.0Z'
+custom: true
+id: true-15dde2980
+inputs:
+  create: 'true'
+modified: '1970-01-01T00:12:40.0Z'
+outputs:
+  create: 'true'
+  stderr: ''
+  stdout: ''
+parent: urn:pulumi:test-stack-4::test-project-2::pulumi:pulumi:Stack::test-project-2-test-stack-4
+propertyDependencies:
+  create: null
+provider: urn:pulumi:test-stack-4::test-project-2::pulumi:providers:command::default_0_9_2::7160bd4d-b7cb-4fdd-acd5-3a173fd01793
+refreshBeforeUpdate: true
+resourceHooks:
+  beforeCreate:
+  - test-hook
+taint: true
+type: command:local:Command
+urn: urn:pulumi:test-stack-4::test-project-2::command:local:Command::true

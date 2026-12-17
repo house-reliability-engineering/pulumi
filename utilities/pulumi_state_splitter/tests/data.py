@@ -1,5 +1,6 @@
 """Test data."""
 
+import json
 import pathlib
 
 import typeguard
@@ -69,6 +70,19 @@ def multi_stack_unsplit() -> util.Directory:
     return util.Directory.load(_DATA_DIR / "multi_stack_unsplit")
 
 
+def outputs_only(state_json: str) -> str:
+    """Strips a state file contents of resources other than the stack itself."""
+    state = json.loads(state_json)
+    latest = state["checkpoint"]["latest"]
+    latest["resources"] = [
+        resource
+        for resource in latest["resources"]
+        if resource["type"]
+        == pulumi_state_splitter.stored_state.StackName.ROOT_STACK_TYPE
+    ]
+    return json.dumps(state)
+
+
 PROJECT1_STACK1 = pulumi_state_splitter.stored_state.StackName.from_path(
     "test-project-1/test-stack-1"
 )
@@ -78,11 +92,15 @@ PROJECT1_STACK2 = pulumi_state_splitter.stored_state.StackName.from_path(
 PROJECT2_STACK3 = pulumi_state_splitter.stored_state.StackName.from_path(
     "test-project-2/test-stack-3"
 )
+PROJECT2_STACK4 = pulumi_state_splitter.stored_state.StackName.from_path(
+    "test-project-2/test-stack-4"
+)
 
 MULTI_STACK_NAMES = [
     PROJECT1_STACK1,
     PROJECT1_STACK2,
     PROJECT2_STACK3,
+    PROJECT2_STACK4,
 ]
 
 FOUND_STACKS_NAMES = {

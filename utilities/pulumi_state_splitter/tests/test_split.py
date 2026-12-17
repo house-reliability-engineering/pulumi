@@ -1,6 +1,5 @@
 """Testing `pulumi_state_splitter.split`."""
 
-import json
 import pathlib
 import unittest
 
@@ -232,43 +231,6 @@ class TestStateDirFilesystem(util.TmpDirTest):
             want,
         )
 
-    def test_state_v4_round_trip(self):
-        """Testing that splitting and unsplitting preserves a version 4 state."""
-        state = data.stack_state()
-        resources = state["checkpoint"]["latest"]["resources"]
-        for resource in resources:
-            resource.pop("sourcePosition", None)
-        resources[4]["dependencies"].sort()
-        resources[3].update(
-            refreshBeforeUpdate=True,
-            resourceHooks={"beforeCreate": ["test-hook"]},
-            taint=True,
-        )
-        resources[4]["replaceWith"] = [resources[3]["urn"]]
-        state.update(
-            features=["hooks", "refreshBeforeUpdate", "replaceWith", "taint"],
-            version=4,
-        )
-
-        state_file = pulumi_state_splitter.state_file.StateFile(
-            backend_dir=self._tmp_dir,
-            stack_name=data.STACK_NAME,
-        )
-        state_file.path.parent.mkdir(parents=True)
-        state_file.path.write_text(json.dumps(state))
-        state_file.load()
-        pulumi_state_splitter.split.StateDir.split_state_file(state_file)
-        self.assertFalse(state_file.path.exists())
-
-        state_dir = pulumi_state_splitter.split.StateDir(
-            backend_dir=self._tmp_dir,
-            stack_name=data.STACK_NAME,
-        )
-        state_dir.load()
-        state_dir.unsplit()
-
-        self.assertEqual(json.loads(state_file.path.read_text()), state)
-
     def test_load_outputs_only(self):
         """Testing that `StateDir.load` minimizes filesystem operations."""
         state_dir = pulumi_state_splitter.split.StateDir(
@@ -387,13 +349,16 @@ class TestStateDirFilesystem(util.TmpDirTest):
             "{}",
         )
 
-    def test_split_state_file(self):
+    @parameterized.parameterized.expand(
+        (stack_name,) for stack_name in data.MULTI_STACK_NAMES
+    )
+    def test_split_state_file(self, stack_name):
         """Testing `StateDir.split_state_file`."""
         input_ = data.multi_stack_unsplit()
         input_.save(self._tmp_dir)
         state_file = pulumi_state_splitter.state_file.StateFile(
             backend_dir=self._tmp_dir,
-            stack_name=data.MULTI_STACK_NAMES[0],
+            stack_name=stack_name,
         )
         state_file.load()
         pulumi_state_splitter.split.StateDir.split_state_file(state_file)
@@ -401,35 +366,34 @@ class TestStateDirFilesystem(util.TmpDirTest):
         want = input_
 
         # only one of the stacks should be processed
-        want[".pulumi"]["stacks"]["test-project-1"].pop("test-stack-1.json")
-        want["test-project-1"] = {
-            "test-stack-1": data.multi_stack_split()["test-project-1"]["test-stack-1"]
-        }
+        project, stack = stack_name.project, stack_name.stack
+        want[".pulumi"]["stacks"][project].pop(f"{stack}.json")
+        want[project] = {stack: data.multi_stack_split()[project][stack]}
         want.compare(got, self)
 
-    def test_unsplit_state(self):
+    @parameterized.parameterized.expand(
+        (stack_name,) for stack_name in data.MULTI_STACK_NAMES
+    )
+    def test_unsplit_state(self, stack_name):
         """Testing `StateDir.unsplit`."""
         input_ = data.multi_stack_split()
         input_.save(self._tmp_dir)
         state_dir = pulumi_state_splitter.split.StateDir(
             backend_dir=self._tmp_dir,
-            stack_name=data.MULTI_STACK_NAMES[0],
+            stack_name=stack_name,
         )
         state_dir.load()
         state_dir.unsplit()
         got = util.Directory.load(self._tmp_dir)
-        want = data.multi_stack_unsplit()
         want = input_
+
         # only one of the stacks should be processed
-        want["test-project-1"].pop("test-stack-1")
+        project, stack = stack_name.project, stack_name.stack
+        state_file_name = f"{stack}.json"
+        stacks = data.multi_stack_unsplit()[".pulumi"]["stacks"]
+        want[project].pop(stack)
         want[".pulumi"] = {
-            "stacks": {
-                "test-project-1": {
-                    "test-stack-1.json": data.multi_stack_unsplit()[".pulumi"][
-                        "stacks"
-                    ]["test-project-1"]["test-stack-1.json"]
-                }
-            }
+            "stacks": {project: {state_file_name: stacks[project][state_file_name]}}
         }
         want.compare(got, self)
 
