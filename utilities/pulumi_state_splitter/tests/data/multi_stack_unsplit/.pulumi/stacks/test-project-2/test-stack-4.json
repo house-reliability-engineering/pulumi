@@ -1,0 +1,134 @@
+{
+    "checkpoint": {
+        "stack": "organization/test-project-2/test-stack-4",
+        "latest": {
+            "resources": [
+                {
+                    "outputs": {
+                        "version": "0.9.2"
+                    },
+                    "type": "pulumi:providers:command",
+                    "urn": "urn:pulumi:test-stack-4::test-project-2::pulumi:providers:command::default_0_9_2",
+                    "created": "1970-01-01T00:12:37.0Z",
+                    "custom": true,
+                    "id": "7160bd4d-b7cb-4fdd-acd5-3a173fd01793",
+                    "inputs": {
+                        "version": "0.9.2"
+                    },
+                    "modified": "1970-01-01T00:12:38.0Z"
+                },
+                {
+                    "outputs": {
+                        "test-output": "test string"
+                    },
+                    "type": "pulumi:pulumi:Stack",
+                    "urn": "urn:pulumi:test-stack-4::test-project-2::pulumi:pulumi:Stack::test-project-2-test-stack-4",
+                    "created": "1970-01-01T00:12:35.0Z",
+                    "custom": false,
+                    "modified": "1970-01-01T00:12:36.0Z"
+                },
+                {
+                    "outputs": {
+                        "create": "cat",
+                        "stderr": "",
+                        "stdout": ""
+                    },
+                    "parent": "urn:pulumi:test-stack-4::test-project-2::pulumi:pulumi:Stack::test-project-2-test-stack-4",
+                    "propertyDependencies": {
+                        "create": null
+                    },
+                    "provider": "urn:pulumi:test-stack-4::test-project-2::pulumi:providers:command::default_0_9_2::7160bd4d-b7cb-4fdd-acd5-3a173fd01793",
+                    "type": "command:local:Command",
+                    "urn": "urn:pulumi:test-stack-4::test-project-2::command:local:Command::cat1",
+                    "created": "1970-01-01T00:12:41.0Z",
+                    "custom": true,
+                    "id": "cat1-deadbeef0",
+                    "inputs": {
+                        "create": "cat",
+                        "stdin": ""
+                    },
+                    "modified": "1970-01-01T00:12:42.0Z"
+                },
+                {
+                    "outputs": {
+                        "create": "true",
+                        "stderr": "",
+                        "stdout": ""
+                    },
+                    "parent": "urn:pulumi:test-stack-4::test-project-2::pulumi:pulumi:Stack::test-project-2-test-stack-4",
+                    "propertyDependencies": {
+                        "create": null
+                    },
+                    "provider": "urn:pulumi:test-stack-4::test-project-2::pulumi:providers:command::default_0_9_2::7160bd4d-b7cb-4fdd-acd5-3a173fd01793",
+                    "type": "command:local:Command",
+                    "urn": "urn:pulumi:test-stack-4::test-project-2::command:local:Command::true",
+                    "created": "1970-01-01T00:12:39.0Z",
+                    "custom": true,
+                    "id": "true-15dde2980",
+                    "inputs": {
+                        "create": "true"
+                    },
+                    "modified": "1970-01-01T00:12:40.0Z",
+                    "refreshBeforeUpdate": true,
+                    "resourceHooks": {
+                        "beforeCreate": [
+                            "test-hook"
+                        ]
+                    },
+                    "taint": true
+                },
+                {
+                    "dependencies": [
+                        "urn:pulumi:test-stack-4::test-project-2::command:local:Command::cat1",
+                        "urn:pulumi:test-stack-4::test-project-2::command:local:Command::true"
+                    ],
+                    "outputs": {
+                        "create": "cat",
+                        "stderr": "",
+                        "stdout": ""
+                    },
+                    "parent": "urn:pulumi:test-stack-4::test-project-2::pulumi:pulumi:Stack::test-project-2-test-stack-4",
+                    "propertyDependencies": {
+                        "create": null,
+                        "stdin": [
+                            "urn:pulumi:test-stack-4::test-project-2::command:local:Command::true",
+                            "urn:pulumi:test-stack-4::test-project-2::command:local:Command::cat1"
+                        ]
+                    },
+                    "provider": "urn:pulumi:test-stack-4::test-project-2::pulumi:providers:command::default_0_9_2::7160bd4d-b7cb-4fdd-acd5-3a173fd01793",
+                    "replaceWith": [
+                        "urn:pulumi:test-stack-4::test-project-2::command:local:Command::true"
+                    ],
+                    "type": "command:local:Command",
+                    "urn": "urn:pulumi:test-stack-4::test-project-2::command:local:Command::cat2",
+                    "created": "1970-01-01T00:12:43.0Z",
+                    "custom": true,
+                    "id": "cat2-deabdeef2",
+                    "inputs": {
+                        "create": "cat",
+                        "stdin": ""
+                    },
+                    "modified": "1970-01-01T00:12:44.0Z"
+                }
+            ],
+            "manifest": {
+                "magic": "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+                "time": "1970-01-01T00:12:34.0+00:00",
+                "version": "v3.99.0"
+            },
+            "secrets_providers": {
+                "state": {
+                    "salt": "v1:foo:v1:bar:baz"
+                },
+                "type": "passphrase"
+            }
+        }
+    },
+    "features": [
+        "hooks",
+        "refreshBeforeUpdate",
+        "replaceWith",
+        "taint"
+    ],
+    "version": 4
+}

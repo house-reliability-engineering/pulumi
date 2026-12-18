@@ -77,7 +77,13 @@ class TestCli(util.TmpDirTest):
                 }
                 want.pop("test-project-2")
             else:
-                if not outputs:
+                if outputs:
+                    # only the outputs of the other stacks should be unsplit
+                    stacks_files = want[".pulumi"]["stacks"]["test-project-2"]
+                    stacks_files["test-stack-4.json"] = data.outputs_only(
+                        stacks_files["test-stack-4.json"]
+                    )
+                else:
                     want[".pulumi"]["stacks"].pop("test-project-2")
                 want["test-project-2"] = input_["test-project-2"]
 

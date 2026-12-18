@@ -30,10 +30,13 @@ class Resource(pydantic.BaseModel):
         "sourcePosition",
     }
 
+    deletedWith: Optional[str] = None
     dependencies: Optional[List[str]] = pydantic.Field(default_factory=list)
     outputs: Optional[Mapping[str, Any]] = None
     parent: Optional[str] = None
+    propertyDependencies: Optional[Mapping[str, Optional[List[str]]]] = None
     provider: Optional[str] = None
+    replaceWith: Optional[List[str]] = None
     parent_resource: Optional["Resource"] = None
     type: str
     urn: str
@@ -60,10 +63,13 @@ class Resource(pydantic.BaseModel):
             self,
             handler,
             [
+                "deletedWith",
                 "dependencies",
                 "outputs",
                 "parent",
+                "propertyDependencies",
                 "provider",
+                "replaceWith",
             ],
         )
 
@@ -104,5 +110,16 @@ class State(pydantic.BaseModel):
         },
     }
 
+    @pydantic.model_serializer(mode="wrap")
+    def _serialize(self, handler):
+        return _skip_some_falsy_values(
+            self,
+            handler,
+            ["features"],
+        )
+
     checkpoint: Checkpoint
-    version: Literal[3]
+    # Pulumi bumps the version to 4 when the state uses any features listed here:
+    # https://github.com/pulumi/pulumi/blob/v3.256.0/sdk/go/common/apitype/core.go#L94
+    features: Optional[List[str]] = None
+    version: Literal[3, 4]

@@ -48,6 +48,20 @@ class TestModel(unittest.TestCase):
         self.assertNotIn("outputs", dump_4)
         self.assertIn("parent", dump_4)
 
+    def test_features(self):
+        """Testing that features are only serialized when present."""
+        checkpoint = pulumi_state_splitter.model.Checkpoint(stack="test-stack")
+
+        v3 = pulumi_state_splitter.model.State(checkpoint=checkpoint, version=3)
+        self.assertNotIn("features", v3.model_dump())
+
+        v4 = pulumi_state_splitter.model.State(
+            checkpoint=checkpoint,
+            features=["replaceWith", "taint"],
+            version=4,
+        )
+        self.assertEqual(v4.model_dump()["features"], ["replaceWith", "taint"])
+
     def test_bad_version(self):
         """Testing checking if we are handling the supported version."""
         with self.assertRaises(ValueError):
