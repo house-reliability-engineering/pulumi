@@ -94,20 +94,6 @@ FOUND_STACKS_NAMES = {
     ): _two,
 }
 
-
-MULTI_STACK_MODELS = [
-    {
-        "stack_name": stack_name,
-        "state": pulumi_state_splitter.model.State(
-            checkpoint=pulumi_state_splitter.model.Checkpoint(
-                stack=f"organization/{stack_name.project}/{stack_name.stack}",
-            ),
-            version=3,
-        ),
-    }
-    for stack_name in MULTI_STACK_NAMES
-]
-
 STACK_NAME = pulumi_state_splitter.stored_state.StackName(
     project="test-project",
     stack="test-stack",
