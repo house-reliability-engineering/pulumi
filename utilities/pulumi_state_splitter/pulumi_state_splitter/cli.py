@@ -26,7 +26,7 @@ import pulumi_state_splitter.stored_state
     ),
 )
 @click.pass_context
-def cli(ctx: click.Context, backend_directory: str):
+def cli(ctx: click.Context, backend_directory: pathlib.Path):
     """pulumi_yaml_splitter command line interface."""
     ctx.obj = backend_directory
 
@@ -111,7 +111,7 @@ def run(
     backend_dir: pathlib.Path,
     stacks_names: Optional[Sequence[pulumi_state_splitter.stored_state.StackName]],
     outputs: bool,
-    command: str,
+    command: Sequence[str],
 ):
     """Runs a command with the stack states unsplit."""
     with pulumi_state_splitter.split.Unsplitter(

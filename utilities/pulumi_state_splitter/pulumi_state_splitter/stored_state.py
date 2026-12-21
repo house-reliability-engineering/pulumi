@@ -78,7 +78,7 @@ class StoredState(pydantic.BaseModel, abc.ABC):
     def _get_existing(
         cls,
         backend_dir: pathlib.Path,
-        stacks_names: Sequence[StackName],
+        stacks_names: Iterable[StackName],
         *args,
         **kwargs,
     ) -> Iterable[Self]:
