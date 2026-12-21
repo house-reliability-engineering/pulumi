@@ -1,0 +1,25 @@
+created: '1970-01-01T00:12:43.0Z'
+custom: true
+dependencies:
+- urn:pulumi:test-stack-4::test-project-2::command:local:Command::cat1
+- urn:pulumi:test-stack-4::test-project-2::command:local:Command::true
+id: cat2-deabdeef2
+inputs:
+  create: cat
+  stdin: ''
+modified: '1970-01-01T00:12:44.0Z'
+outputs:
+  create: cat
+  stderr: ''
+  stdout: ''
+parent: urn:pulumi:test-stack-4::test-project-2::pulumi:pulumi:Stack::test-project-2-test-stack-4
+propertyDependencies:
+  create: null
+  stdin:
+  - urn:pulumi:test-stack-4::test-project-2::command:local:Command::true
+  - urn:pulumi:test-stack-4::test-project-2::command:local:Command::cat1
+provider: urn:pulumi:test-stack-4::test-project-2::pulumi:providers:command::default_0_9_2::7160bd4d-b7cb-4fdd-acd5-3a173fd01793
+replaceWith:
+- urn:pulumi:test-stack-4::test-project-2::command:local:Command::true
+type: command:local:Command
+urn: urn:pulumi:test-stack-4::test-project-2::command:local:Command::cat2

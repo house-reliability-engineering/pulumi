@@ -1,6 +1,7 @@
 """Integration tests with Pulumi."""
 
 import os
+import subprocess
 import unittest
 import unittest.mock
 
@@ -327,3 +328,77 @@ class TestPulumiIntegration(util.TmpDirTest):
             summary.resource_changes,
             {"create": 1},
         )
+
+    def test_state_v4(self):
+        """Pulumi integration test with features requiring state version 4."""
+
+        def pulumi_program():
+            # Names chosen so that sorting by URN only would put
+            # the dependents before the resources they refer to.
+            target = pulumi_command.local.Command("z-target", create="true")
+            pulumi_command.local.Command(
+                "b-replaced-with",
+                create="true",
+                opts=pulumi.ResourceOptions(replace_with=[target]),
+            )
+            pulumi_command.local.Command(
+                "a-deleted-with",
+                create="true",
+                opts=pulumi.ResourceOptions(deleted_with=target),
+            )
+
+        stack_name = pulumi_state_splitter.stored_state.StackName(
+            project=self._PROJECT_NAME,
+            stack="test-stack",
+        )
+        stack_dir = self._tmp_dir / str(stack_name)
+
+        unsplitter = pulumi_state_splitter.split.Unsplitter(
+            backend_dir=self._tmp_dir,
+            stacks_names=[stack_name],
+        )
+
+        def check_state(features):
+            with (stack_dir / "state.yaml").open() as f:
+                state = yaml.load(f, yaml.Loader)
+            self.assertEqual(state["version"], 4)
+            self.assertEqual(state["features"], features)
+
+        with unsplitter:
+            stack = self._create_stack(stack_name.stack, pulumi_program)
+
+        with unsplitter:
+            stack.up()
+        check_state(["replaceWith"])
+
+        with unsplitter:
+            subprocess.run(
+                [
+                    "pulumi",
+                    "state",
+                    "taint",
+                    f"urn:pulumi:{stack_name.stack}::{stack_name.project}::"
+                    "command:local:Command::z-target",
+                    "--stack",
+                    f"{stack_name.ORGANIZATION}/{stack_name}",
+                    "--yes",
+                ],
+                check=True,
+                env={**os.environ, "PULUMI_BACKEND_URL": f"file://{self._tmp_dir}"},
+                stdout=subprocess.DEVNULL,
+            )
+        check_state(["replaceWith", "taint"])
+
+        with unsplitter:
+            summary = stack.up().summary
+        self.assertEqual(
+            summary.resource_changes,
+            # the stack and a-deleted-with stay,
+            # z-target is tainted and b-replaced-with follows it
+            {"same": 2, "replace": 2},
+        )
+        check_state(["replaceWith"])
+
+        with unsplitter:
+            summary = stack.destroy().summary
+        self.assertEqual(summary.result, "succeeded")

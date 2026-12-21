@@ -1,0 +1,17 @@
+checkpoint:
+  latest:
+    manifest:
+      magic: deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef
+      time: '1970-01-01T00:12:34.0+00:00'
+      version: v3.99.0
+    secrets_providers:
+      state:
+        salt: v1:foo:v1:bar:baz
+      type: passphrase
+  stack: organization/test-project-2/test-stack-4
+features:
+- hooks
+- refreshBeforeUpdate
+- replaceWith
+- taint
+version: 4
