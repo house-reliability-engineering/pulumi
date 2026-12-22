@@ -4,7 +4,6 @@ import pathlib
 import shutil
 from typing import ClassVar, Iterable, List, Optional, Self, Sequence
 
-import pulumi_state_splitter.fs
 import pulumi_state_splitter.model
 import pulumi_state_splitter.stored_state
 
@@ -149,34 +148,22 @@ class StateFile(pulumi_state_splitter.stored_state.StoredState):
     ):
         """Removes what Pulumi leaves behind, preserving the existing stacks.
 
-        The `.pulumi` directory is only removed if there is nothing
-        else left in it.
+        The `.pulumi` directory is only removed if there are no other
+        files left in it. Empty directories do not matter, as git
+        ignores them.
         """
         for state_file in cls.find_deleted(backend_dir, stacks_names):
             state_file.remove_leftovers()
 
-        cls._remove_empty_dirs(backend_dir)
-
         pulumi_dir = backend_dir / ".pulumi"
         metadata = {pulumi_dir / "meta.yaml", pulumi_dir / "meta.yaml.attrs"}
-        if pulumi_dir.exists() and set(pulumi_dir.iterdir()) <= metadata:
-            for path in metadata:
-                path.unlink(missing_ok=True)
-            pulumi_dir.rmdir()
-
-    @classmethod
-    def _remove_empty_dirs(cls, backend_dir: pathlib.Path):
-        """Removes empty directories, as Pulumi only removes files from them."""
-        pulumi_dir = backend_dir / ".pulumi"
-        for subdir in ("stacks", "backups", "history", "locks"):
-            pulumi_state_splitter.fs.remove_empty_dirs(pulumi_dir / subdir)
-        if pulumi_dir.exists():
-            pulumi_state_splitter.fs.rmdir_if_empty(pulumi_dir)
+        files = {path for path in pulumi_dir.rglob("*") if not path.is_dir()}
+        if pulumi_dir.exists() and files <= metadata:
+            shutil.rmtree(pulumi_dir)
 
     def remove(self):
         self.path.unlink()
         self.remove_leftovers()
-        self._remove_empty_dirs(self.backend_dir)
 
     def remove_leftovers(self):
         """Removes the extra junk that Pulumi leaves around the state file."""

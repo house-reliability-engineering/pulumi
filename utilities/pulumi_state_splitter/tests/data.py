@@ -70,23 +70,18 @@ def multi_stack_unsplit() -> util.Directory:
     return util.Directory.load(_DATA_DIR / "multi_stack_unsplit")
 
 
-def deleted_stack_leftovers(empty_dirs: bool = True) -> util.Directory:
+def deleted_stack_leftovers() -> util.Directory:
     """Loads what `pulumi stack rm` leaves behind after `PROJECT1_STACK2`.
 
     Adds the empty directories Pulumi leaves as well, as git does not store them.
     """
-    leftovers = util.Directory.load(_DATA_DIR / "deleted_stack_leftovers")
-    return (
-        leftovers.merge(
-            {
-                ".pulumi": {
-                    "history": {"test-project-1": {"test-stack-2": {}}},
-                    "locks": {"organization": {"test-project-1": {"test-stack-2": {}}}},
-                }
+    return util.Directory.load(_DATA_DIR / "deleted_stack_leftovers").merge(
+        {
+            ".pulumi": {
+                "history": {"test-project-1": {"test-stack-2": {}}},
+                "locks": {"organization": {"test-project-1": {"test-stack-2": {}}}},
             }
-        )
-        if empty_dirs
-        else leftovers
+        }
     )
 
 

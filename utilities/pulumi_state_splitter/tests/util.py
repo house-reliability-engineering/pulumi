@@ -78,19 +78,35 @@ class Directory(dict):
             }
         )
 
+    def without_empty_dirs(self) -> "Directory":
+        """Copies the tree without directories which contain no files."""
+        pruned = {
+            name: (
+                Directory(contents).without_empty_dirs()
+                if isinstance(contents, dict)
+                else contents
+            )
+            for name, contents in self.items()
+        }
+        return Directory(
+            {name: contents for name, contents in pruned.items() if contents != {}}
+        )
+
     def compare(
         self,
         other: "Directory",
         test_case: unittest.TestCase,
         subpath: pathlib.Path = pathlib.Path(),
     ):
-        """Checks if two directories are identical."""
+        """Checks if two directories are identical, ignoring empty directories."""
+        want = self.without_empty_dirs()
+        got = Directory(other).without_empty_dirs()
         test_case.assertCountEqual(
-            [str(subpath / name) for name in self],
-            [str(subpath / name) for name in other],
+            [str(subpath / name) for name in want],
+            [str(subpath / name) for name in got],
         )
-        for name, contents in self.items():
-            other_contents = other[name]
+        for name, contents in want.items():
+            other_contents = got[name]
             if isinstance(contents, dict) and isinstance(other_contents, dict):
                 Directory(contents).compare(other_contents, test_case, subpath / name)
                 continue

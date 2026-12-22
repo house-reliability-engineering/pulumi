@@ -278,7 +278,7 @@ class TestStateFileCleanUp(util.TmpDirTest):
                 }
             }
         )
-        self.assertEqual(got, want)
+        want.compare(got, self)
 
     def test_deleted_only(self):
         """Testing that `.pulumi` is removed if only a deleted stack was there."""
@@ -287,22 +287,6 @@ class TestStateFileCleanUp(util.TmpDirTest):
     def test_no_pulumi_dir(self):
         """Testing that a missing `.pulumi` directory is not an error."""
         self.assertEqual(self._clean_up(None), {})
-
-    def test_only_empty_dirs(self):
-        """Testing cleaning up after `pulumi stack rm --remove-backups`."""
-
-        def dirs_only(directory):
-            return {
-                name: dirs_only(contents)
-                for name, contents in directory.items()
-                if isinstance(contents, dict)
-            }
-
-        want = data.multi_stack_unsplit_deleted()
-        got = self._clean_up(
-            None, want.merge(dirs_only(data.deleted_stack_leftovers()))
-        )
-        self.assertEqual(got, want)
 
     @parameterized.parameterized.expand([[""], [".gz"], [".zst"]])
     def test_existing(self, compression_suffix):
@@ -322,8 +306,8 @@ class TestStateFileCleanUp(util.TmpDirTest):
             }
         )
         got = self._clean_up(None, directory.merge(data.deleted_stack_leftovers()))
-        want = directory.merge(data.deleted_stack_leftovers(empty_dirs=False))
-        self.assertEqual(got, want)
+        want = directory.merge(data.deleted_stack_leftovers())
+        want.compare(got, self)
 
     def test_not_selected(self):
         """Testing that files of not selected stacks are preserved."""
@@ -331,8 +315,8 @@ class TestStateFileCleanUp(util.TmpDirTest):
         got = self._clean_up(
             [data.PROJECT1_STACK1], directory.merge(data.deleted_stack_leftovers())
         )
-        want = directory.merge(data.deleted_stack_leftovers(empty_dirs=False))
-        self.assertEqual(got, want)
+        want = directory.merge(data.deleted_stack_leftovers())
+        want.compare(got, self)
 
     def test_legacy_layout(self):
         """Testing that we don't touch Pulumi's legacy layout (`stacks/<stack>.json`).
