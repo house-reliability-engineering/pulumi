@@ -7,7 +7,9 @@ import pydantic
 
 # workaround for https://github.com/pydantic/pydantic/discussions/5461
 def _skip_some_falsy_values(
-    model: pydantic.BaseModel, handler: str, attributes: Sequence[str]
+    model: pydantic.BaseModel,
+    handler: pydantic.SerializerFunctionWrapHandler,
+    attributes: Sequence[str],
 ):
     """Omits serialization of some attributes with falsy values."""
     return {

@@ -41,7 +41,9 @@ uv run \
   coverage run \
     --source=pulumi_state_splitter \
     --omit=__main__.py \
-    --module unittest
+    --module unittest discover \
+      --start-directory tests \
+      --top-level-directory .
 
 TESTS_EXIT_CODE="$?"
 
