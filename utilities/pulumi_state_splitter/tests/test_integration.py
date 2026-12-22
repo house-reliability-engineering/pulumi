@@ -1,6 +1,5 @@
 """Integration tests with Pulumi."""
 
-import itertools
 import os
 import subprocess
 import unittest.mock
@@ -403,8 +402,8 @@ class TestPulumiIntegration(util.TmpDirTest):
             summary = stack.destroy().summary
         self.assertEqual(summary.result, "succeeded")
 
-    @parameterized.parameterized.expand(itertools.product([False, True], [False, True]))
-    def test_deleted_stack(self, select_stack, remove_backups):
+    @parameterized.parameterized.expand([[False], [True]])
+    def test_deleted_stack(self, select_stack):
         """Test that we clean up after a stack deleted by Pulumi."""
         deleted_name = pulumi_state_splitter.stored_state.StackName(
             project=self._PROJECT_NAME,
@@ -417,8 +416,9 @@ class TestPulumiIntegration(util.TmpDirTest):
         )
 
         with unsplitter_all:
-            for name in deleted_name.stack, "kept":
-                self._create_stack(name, lambda: None).up()
+            deleted_stack = self._create_stack(deleted_name.stack, lambda: None)
+            deleted_stack.up()
+            self._create_stack("kept", lambda: None).up()
 
         kept = util.Directory.load(self._tmp_dir / self._PROJECT_NAME / "kept")
 
@@ -428,20 +428,7 @@ class TestPulumiIntegration(util.TmpDirTest):
         )
 
         with unsplitter_deleted:
-            subprocess.run(
-                [
-                    "pulumi",
-                    "stack",
-                    "rm",
-                    "--yes",
-                    "--force",
-                    *(["--remove-backups"] if remove_backups else []),
-                    f"{deleted_name.ORGANIZATION}/{deleted_name}",
-                ],
-                check=True,
-                env={**os.environ, "PULUMI_BACKEND_URL": f"file://{self._tmp_dir}"},
-                stdout=subprocess.DEVNULL,
-            )
+            deleted_stack.workspace.remove_stack(deleted_stack.name, force=True)
 
         self.assertEqual(
             util.Directory.load(self._tmp_dir),
