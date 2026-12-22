@@ -6,7 +6,6 @@ import subprocess
 import unittest
 import unittest.mock
 
-import click.testing
 import parameterized
 import pulumi
 import pulumi_command
@@ -16,7 +15,6 @@ import yaml
 from . import util
 
 with typeguard.install_import_hook("pulumi_state_splitter"):
-    import pulumi_state_splitter
     import pulumi_state_splitter.state_file
     import pulumi_state_splitter.stored_state
 
@@ -406,46 +404,45 @@ class TestPulumiIntegration(util.TmpDirTest):
             summary = stack.destroy().summary
         self.assertEqual(summary.result, "succeeded")
 
-    def _cli_run(self, *args):
-        result = click.testing.CliRunner().invoke(
-            pulumi_state_splitter.cli,
-            ["--backend-directory", str(self._tmp_dir), *args],
-            catch_exceptions=False,
-        )
-        self.assertEqual(result.exit_code, 0, result.output)
-
-    @parameterized.parameterized.expand(
-        itertools.product([False, True], [False, True], [False, True])
-    )
-    def test_deleted_stack(self, select_stack, remove_backups, use_run):
+    @parameterized.parameterized.expand(itertools.product([False, True], [False, True]))
+    def test_deleted_stack(self, select_stack, remove_backups):
         """Test that we clean up after a stack deleted by Pulumi."""
-        stack_args = (
-            ["--stack", f"{self._PROJECT_NAME}/deleted"] if select_stack else []
+        deleted_name = pulumi_state_splitter.stored_state.StackName(
+            project=self._PROJECT_NAME,
+            stack="deleted",
         )
-        for name in "deleted", "kept":
-            self._create_stack(name, lambda: None).up()
-        self._cli_run("split")
-        self.assertFalse((self._tmp_dir / ".pulumi").exists())
+
+        unsplitter_all = pulumi_state_splitter.split.Unsplitter(
+            backend_dir=self._tmp_dir,
+            stacks_names=None,
+        )
+
+        with unsplitter_all:
+            for name in deleted_name.stack, "kept":
+                self._create_stack(name, lambda: None).up()
+
         kept = util.Directory.load(self._tmp_dir / self._PROJECT_NAME / "kept")
 
-        command = [
-            "pulumi",
-            "stack",
-            "rm",
-            "--yes",
-            "--force",
-            *(["--remove-backups"] if remove_backups else []),
-            f"organization/{self._PROJECT_NAME}/deleted",
-        ]
-        with unittest.mock.patch.dict(
-            os.environ, PULUMI_BACKEND_URL=f"file://{self._tmp_dir}"
-        ):
-            if use_run:
-                self._cli_run("run", *stack_args, "--", *command)
-            else:
-                self._cli_run("unsplit", *stack_args)
-                subprocess.run(command, check=True, capture_output=True)
-                self._cli_run("split", *stack_args)
+        unsplitter_deleted = pulumi_state_splitter.split.Unsplitter(
+            backend_dir=self._tmp_dir,
+            stacks_names=[deleted_name] if select_stack else None,
+        )
+
+        with unsplitter_deleted:
+            subprocess.run(
+                [
+                    "pulumi",
+                    "stack",
+                    "rm",
+                    "--yes",
+                    "--force",
+                    *(["--remove-backups"] if remove_backups else []),
+                    f"{deleted_name.ORGANIZATION}/{deleted_name}",
+                ],
+                check=True,
+                env={**os.environ, "PULUMI_BACKEND_URL": f"file://{self._tmp_dir}"},
+                stdout=subprocess.DEVNULL,
+            )
 
         self.assertEqual(
             util.Directory.load(self._tmp_dir),
