@@ -2,9 +2,8 @@
 
 import pathlib
 import shutil
-from typing import Iterable, List, Optional, Self, Sequence
+from typing import ClassVar, Iterable, List, Optional, Self, Sequence
 
-import pulumi_state_splitter.fs
 import pulumi_state_splitter.model
 import pulumi_state_splitter.stored_state
 
@@ -61,12 +60,22 @@ def sorted_resources(
 class StateFile(pulumi_state_splitter.stored_state.StoredState):
     """Represents a Pulumi stack state file."""
 
+    _LEFTOVER_SUFFIXES: ClassVar[Sequence[str]] = (
+        ".json.attrs",
+        ".json.bak",
+        ".json.bak.attrs",
+    )
+
+    _LEFTOVER_SUBDIRS: ClassVar[Sequence[str]] = (
+        "backups",
+        "history",
+        f"locks/{pulumi_state_splitter.stored_state.StackName.ORGANIZATION}",
+    )
+
     @property
     def path(self) -> pathlib.Path:
         """Path of the state file."""
-        return (
-            self.backend_dir / ".pulumi" / "stacks" / str(self.stack_name)
-        ).with_suffix(".json")
+        return self.backend_dir / ".pulumi" / "stacks" / f"{self.stack_name}.json"
 
     @classmethod
     def find(
@@ -87,44 +96,83 @@ class StateFile(pulumi_state_splitter.stored_state.StoredState):
 
         return cls._get_existing(backend_dir, stacks_names)
 
+    @classmethod
+    def find_deleted(
+        cls,
+        backend_dir: pathlib.Path,
+        stacks_names: Optional[Sequence[pulumi_state_splitter.stored_state.StackName]],
+    ) -> Iterable[Self]:
+        """Finds stacks deleted by Pulumi which still have some files left.
+
+        `pulumi stack rm` and `pulumi destroy --remove` by default leave
+        the backups behind:
+        https://github.com/pulumi/pulumi/blob/v3.280.0/pkg/backend/diy/state.go#L428-L431
+        """
+        pulumi_dir = backend_dir / ".pulumi"
+        leftovers_names = {
+            pulumi_state_splitter.stored_state.StackName(
+                project=path.parent.name,
+                stack=path.name.removesuffix(suffix),
+            )
+            for suffix in cls._LEFTOVER_SUFFIXES
+            for path in (pulumi_dir / "stacks").glob(f"*/*{suffix}")
+        } | {
+            pulumi_state_splitter.stored_state.StackName(
+                project=path.parent.name,
+                stack=path.name,
+            )
+            for subdir in cls._LEFTOVER_SUBDIRS
+            for path in (pulumi_dir / subdir).glob("*/*")
+            if path.is_dir()
+        }
+        for stack_name in leftovers_names:
+            if stacks_names is not None and stack_name not in stacks_names:
+                continue
+            state_file = cls(backend_dir=backend_dir, stack_name=stack_name)
+            if not state_file._exists_in_any_format():
+                yield state_file
+
+    def _exists_in_any_format(self) -> bool:
+        """Checks if the state exists, also in formats which we can't load."""
+        return any(
+            self.path.with_name(f"{self.path.name}{compression_suffix}").exists()
+            for compression_suffix in ("", ".gz", ".zst")
+        )
+
+    @classmethod
+    def clean_up(
+        cls,
+        backend_dir: pathlib.Path,
+        stacks_names: Optional[Sequence[pulumi_state_splitter.stored_state.StackName]],
+    ):
+        """Removes what Pulumi leaves behind, preserving the existing stacks.
+
+        The `.pulumi` directory is only removed if there are no other
+        files left in it. Empty directories do not matter, as git
+        ignores them.
+        """
+        for state_file in cls.find_deleted(backend_dir, stacks_names):
+            state_file.remove_leftovers()
+
+        pulumi_dir = backend_dir / ".pulumi"
+        metadata = {pulumi_dir / "meta.yaml", pulumi_dir / "meta.yaml.attrs"}
+        files = {path for path in pulumi_dir.rglob("*") if not path.is_dir()}
+        if pulumi_dir.exists() and files <= metadata:
+            shutil.rmtree(pulumi_dir)
+
     def remove(self):
         self.path.unlink()
+        self.remove_leftovers()
 
-        # Pulumi leaves a lot of extra junk around, so cleaning it up
-
-        for suffix in (
-            ".json.attrs",
-            ".json.bak",
-            ".json.bak.attrs",
-        ):
+    def remove_leftovers(self):
+        """Removes the extra junk that Pulumi leaves around the state file."""
+        for suffix in self._LEFTOVER_SUFFIXES:
             self.path.with_suffix(suffix).unlink(missing_ok=True)
 
-        for subdir in (
-            "backups",
-            "history",
-            pathlib.Path("locks")
-            / pulumi_state_splitter.stored_state.StackName.ORGANIZATION,
-        ):
-            d = (
-                self.backend_dir
-                / ".pulumi"
-                / subdir
-                / self.stack_name.project
-                / self.stack_name.stack
-            )
+        for subdir in self._LEFTOVER_SUBDIRS:
+            d = self.backend_dir / ".pulumi" / subdir / str(self.stack_name)
             if d.exists():
                 shutil.rmtree(d)
-                for p in d.parents:
-                    if p == self.backend_dir:
-                        break
-                    pulumi_state_splitter.fs.rmdir_if_empty(p)
-
-        for d in (
-            self.path.parent,
-            self.path.parent.parent,
-            self.path.parent.parent.parent,
-        ):
-            pulumi_state_splitter.fs.rmdir_if_empty(d)
 
     def load(self):
         """Loads the contents of the state file."""

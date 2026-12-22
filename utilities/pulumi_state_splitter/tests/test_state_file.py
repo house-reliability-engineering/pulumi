@@ -10,6 +10,7 @@ import typeguard
 with typeguard.install_import_hook("pulumi_state_splitter"):
     import pulumi_state_splitter.model
     import pulumi_state_splitter.state_file
+    import pulumi_state_splitter.stored_state
 
 from . import data, util
 
@@ -140,6 +141,20 @@ class TestStateFilePure(unittest.TestCase):
             pathlib.Path("var/tmp/.pulumi/stacks/test-project/test-stack.json"),
         )
 
+    def test_path_dots(self):
+        """Testing the `StateFile.path` property with dots in the stack name."""
+        state_file = pulumi_state_splitter.state_file.StateFile(
+            backend_dir=pathlib.Path("var/tmp"),
+            stack_name=pulumi_state_splitter.stored_state.StackName(
+                project="test-project",
+                stack="v1.2",
+            ),
+        )
+        self.assertEqual(
+            state_file.path,
+            pathlib.Path("var/tmp/.pulumi/stacks/test-project/v1.2.json"),
+        )
+
 
 class TestStateFileFilesystem(util.TmpDirTest):
     """Testing pulumi_state_splitter.state_file with filesystem interactions"""
@@ -236,3 +251,88 @@ class TestStateFileFilesystem(util.TmpDirTest):
             }
         )
         want.compare(got, self)
+
+
+class TestStateFileCleanUp(util.TmpDirTest):
+    """Testing `StateFile.clean_up`."""
+
+    def _clean_up(self, stacks_names, *directories):
+        for directory in directories:
+            directory.save(self._tmp_dir)
+        pulumi_state_splitter.state_file.StateFile.clean_up(self._tmp_dir, stacks_names)
+        return util.Directory.load(self._tmp_dir)
+
+    @parameterized.parameterized.expand([[None], [[data.PROJECT1_STACK2]]])
+    def test_deleted(self, stacks_names):
+        """Testing that everything is removed after a deleted stack."""
+        leftovers = data.deleted_stack_leftovers()
+        got = self._clean_up(
+            stacks_names, data.multi_stack_unsplit_deleted().merge(leftovers)
+        )
+        # Pulumi metadata stays, as there are other stacks
+        want = data.multi_stack_unsplit_deleted().merge(
+            {
+                ".pulumi": {
+                    name: leftovers[".pulumi"][name]
+                    for name in ("meta.yaml", "meta.yaml.attrs")
+                }
+            }
+        )
+        want.compare(got, self)
+
+    def test_deleted_only(self):
+        """Testing that `.pulumi` is removed if only a deleted stack was there."""
+        self.assertEqual(self._clean_up(None, data.deleted_stack_leftovers()), {})
+
+    def test_no_pulumi_dir(self):
+        """Testing that a missing `.pulumi` directory is not an error."""
+        self.assertEqual(self._clean_up(None), {})
+
+    @parameterized.parameterized.expand([[""], [".gz"], [".zst"]])
+    def test_existing(self, compression_suffix):
+        """Testing that files of an existing stack are preserved."""
+        state = data.multi_stack_unsplit()[".pulumi"]["stacks"]["test-project-1"][
+            "test-stack-2.json"
+        ]
+        directory = data.multi_stack_unsplit_deleted().merge(
+            {
+                ".pulumi": {
+                    "stacks": {
+                        "test-project-1": {
+                            f"test-stack-2.json{compression_suffix}": state,
+                        },
+                    },
+                },
+            }
+        )
+        got = self._clean_up(None, directory.merge(data.deleted_stack_leftovers()))
+        want = directory.merge(data.deleted_stack_leftovers())
+        want.compare(got, self)
+
+    def test_not_selected(self):
+        """Testing that files of not selected stacks are preserved."""
+        directory = data.multi_stack_unsplit_deleted()
+        got = self._clean_up(
+            [data.PROJECT1_STACK1], directory.merge(data.deleted_stack_leftovers())
+        )
+        want = directory.merge(data.deleted_stack_leftovers())
+        want.compare(got, self)
+
+    def test_legacy_layout(self):
+        """Testing that we don't touch Pulumi's legacy layout (`stacks/<stack>.json`).
+
+        We do not support it, but its backups must not be mistaken
+        for deleted stacks:
+        https://github.com/pulumi/pulumi/blob/v3.280.0/pkg/backend/diy/store.go#L320-L324
+        """
+        directory = util.Directory(
+            {
+                ".pulumi": {
+                    "stacks": {"dev.json": "{}", "dev.json.bak": "{}"},
+                    "backups": {"dev": {"dev.123.json": "{}"}},
+                    "history": {"dev": {"dev-123.history.json": "{}"}},
+                },
+            }
+        )
+        directory.save(self._tmp_dir)
+        self.assertEqual(self._clean_up(None), directory)

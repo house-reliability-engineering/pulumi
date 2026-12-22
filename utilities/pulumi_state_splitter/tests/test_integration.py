@@ -2,7 +2,6 @@
 
 import os
 import subprocess
-import unittest
 import unittest.mock
 
 import parameterized
@@ -402,3 +401,36 @@ class TestPulumiIntegration(util.TmpDirTest):
         with unsplitter:
             summary = stack.destroy().summary
         self.assertEqual(summary.result, "succeeded")
+
+    @parameterized.parameterized.expand([[False], [True]])
+    def test_deleted_stack(self, select_stack):
+        """Test that we clean up after a stack deleted by Pulumi."""
+        deleted_name = pulumi_state_splitter.stored_state.StackName(
+            project=self._PROJECT_NAME,
+            stack="deleted",
+        )
+
+        unsplitter_all = pulumi_state_splitter.split.Unsplitter(
+            backend_dir=self._tmp_dir,
+            stacks_names=None,
+        )
+
+        with unsplitter_all:
+            deleted_stack = self._create_stack(deleted_name.stack, lambda: None)
+            deleted_stack.up()
+            self._create_stack("kept", lambda: None).up()
+
+        kept = util.Directory.load(self._tmp_dir / self._PROJECT_NAME / "kept")
+
+        unsplitter_deleted = pulumi_state_splitter.split.Unsplitter(
+            backend_dir=self._tmp_dir,
+            stacks_names=[deleted_name] if select_stack else None,
+        )
+
+        with unsplitter_deleted:
+            deleted_stack.workspace.remove_stack(deleted_stack.name, force=True)
+
+        self.assertEqual(
+            util.Directory.load(self._tmp_dir),
+            {self._PROJECT_NAME: {"kept": kept}},
+        )
