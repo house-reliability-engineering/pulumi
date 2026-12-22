@@ -75,7 +75,6 @@ class StateFile(pulumi_state_splitter.stored_state.StoredState):
     @property
     def path(self) -> pathlib.Path:
         """Path of the state file."""
-        # not using `with_suffix`, as stack names can contain dots
         return self.backend_dir / ".pulumi" / "stacks" / f"{self.stack_name}.json"
 
     @classmethod
