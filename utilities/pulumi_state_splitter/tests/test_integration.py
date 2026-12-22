@@ -1,10 +1,12 @@
 """Integration tests with Pulumi."""
 
+import itertools
 import os
 import subprocess
 import unittest
 import unittest.mock
 
+import click.testing
 import parameterized
 import pulumi
 import pulumi_command
@@ -14,6 +16,7 @@ import yaml
 from . import util
 
 with typeguard.install_import_hook("pulumi_state_splitter"):
+    import pulumi_state_splitter
     import pulumi_state_splitter.state_file
     import pulumi_state_splitter.stored_state
 
@@ -402,3 +405,48 @@ class TestPulumiIntegration(util.TmpDirTest):
         with unsplitter:
             summary = stack.destroy().summary
         self.assertEqual(summary.result, "succeeded")
+
+    def _cli_run(self, *args):
+        result = click.testing.CliRunner().invoke(
+            pulumi_state_splitter.cli,
+            ["--backend-directory", str(self._tmp_dir), *args],
+            catch_exceptions=False,
+        )
+        self.assertEqual(result.exit_code, 0, result.output)
+
+    @parameterized.parameterized.expand(
+        itertools.product([False, True], [False, True], [False, True])
+    )
+    def test_deleted_stack(self, select_stack, remove_backups, use_run):
+        """Test that we clean up after a stack deleted by Pulumi."""
+        stack_args = (
+            ["--stack", f"{self._PROJECT_NAME}/deleted"] if select_stack else []
+        )
+        for name in "deleted", "kept":
+            self._create_stack(name, lambda: None).up()
+        self._cli_run("split")
+        kept = util.Directory.load(self._tmp_dir / self._PROJECT_NAME / "kept")
+
+        command = [
+            "pulumi",
+            "stack",
+            "rm",
+            "--yes",
+            "--force",
+            *(["--remove-backups"] if remove_backups else []),
+            f"organization/{self._PROJECT_NAME}/deleted",
+        ]
+        with unittest.mock.patch.dict(
+            os.environ, PULUMI_BACKEND_URL=f"file://{self._tmp_dir}"
+        ):
+            if use_run:
+                self._cli_run("run", *stack_args, "--", *command)
+            else:
+                self._cli_run("unsplit", *stack_args)
+                subprocess.run(command, check=True, capture_output=True)
+                self._cli_run("split", *stack_args)
+
+        self.assertEqual(
+            util.Directory.load(self._tmp_dir),
+            {self._PROJECT_NAME: {"kept": kept}},
+        )

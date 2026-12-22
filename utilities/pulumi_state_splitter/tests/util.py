@@ -61,6 +61,23 @@ class Directory(dict):
             else:
                 path.write_text(contents)
 
+    def merge(self, other: Mapping) -> "Directory":
+        """Merges another directory tree into a copy of this one."""
+        return Directory(
+            {
+                **self,
+                **{
+                    name: (
+                        Directory(self[name]).merge(contents)
+                        if isinstance(contents, dict)
+                        and isinstance(self.get(name), dict)
+                        else contents
+                    )
+                    for name, contents in other.items()
+                },
+            }
+        )
+
     def compare(
         self,
         other: "Directory",
