@@ -3,7 +3,6 @@
 import itertools
 import os
 import subprocess
-import unittest
 import unittest.mock
 
 import parameterized
