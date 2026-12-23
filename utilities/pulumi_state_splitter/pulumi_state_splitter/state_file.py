@@ -114,17 +114,6 @@ class StateFile(pulumi_state_splitter.stored_state.StoredState):
             )
             if d.exists():
                 shutil.rmtree(d)
-                for p in d.parents:
-                    if p == self.backend_dir:
-                        break
-                    pulumi_state_splitter.fs.rmdir_if_empty(p)
-
-        for d in (
-            self.path.parent,
-            self.path.parent.parent,
-            self.path.parent.parent.parent,
-        ):
-            pulumi_state_splitter.fs.rmdir_if_empty(d)
 
     def load(self):
         """Loads the contents of the state file."""
@@ -153,3 +142,10 @@ class StateFile(pulumi_state_splitter.stored_state.StoredState):
                     indent=4,
                 )
             )
+
+    @staticmethod
+    def remove_pulumi_dir_if_unused(pulumi_dir: pathlib.Path):
+        """Removes `.pulumi` if only metadata and empty directories are left in it."""
+        for meta_file in (pulumi_dir / "meta.yaml", pulumi_dir / "meta.yaml.attrs"):
+            meta_file.unlink(missing_ok=True)
+        pulumi_state_splitter.fs.remove_empty_dirs(pulumi_dir)

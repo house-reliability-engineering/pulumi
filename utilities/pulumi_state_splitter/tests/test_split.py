@@ -1,5 +1,6 @@
 """Testing `pulumi_state_splitter.split`."""
 
+import errno
 import pathlib
 import unittest
 
@@ -462,6 +463,21 @@ class TestUnsplitter(util.TmpDirTest):
 
         got = util.Directory.load(self._tmp_dir)
         input_.compare(got, self)
+
+    def test_unsplitter_unexpected_file(self):
+        """Testing that `Unsplitter` fails on unexpected `.pulumi` contents."""
+        data.multi_stack_split().save(self._tmp_dir)
+        unexpected = self._tmp_dir / ".pulumi" / "unexpected"
+
+        with self.assertRaises(OSError) as cm:
+            with pulumi_state_splitter.split.Unsplitter(
+                backend_dir=self._tmp_dir,
+                stacks_names=None,
+            ):
+                unexpected.write_text("unexpected")
+
+        self.assertEqual(cm.exception.errno, errno.ENOTEMPTY)
+        self.assertTrue(unexpected.exists())
 
     def test_unsplitter_new(self):
         """Testing `Unsplitter` with a new stack added."""
