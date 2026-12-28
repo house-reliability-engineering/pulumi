@@ -258,9 +258,7 @@ class TestStateFileFilesystem(util.TmpDirTest):
     @parameterized.parameterized.expand([[None], [[data.PROJECT1_STACK2]]])
     def test_find_ignores_deleted(self, stacks_names):
         """Testing that `StateFile.find` does not return deleted stacks."""
-        util.Directory(
-            {".pulumi": {"stacks": {"test-project-1": {"test-stack-2.json.bak": ""}}}}
-        ).save(self._tmp_dir)
+        data.deleted_stack_leftovers().save(self._tmp_dir)
         self.assertEqual(
             list(
                 pulumi_state_splitter.state_file.StateFile.find(
