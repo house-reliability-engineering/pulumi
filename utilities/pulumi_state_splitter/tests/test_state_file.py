@@ -234,7 +234,9 @@ class TestStateFileFilesystem(util.TmpDirTest):
     def test_find_deleted_legacy_layout(self):
         """Testing that Pulumi's legacy layout is not mistaken for deleted stacks.
 
-        https://github.com/pulumi/pulumi/blob/v3.280.0/pkg/backend/diy/store.go#L320-L324
+        The legacy layout has no project level, e.g. `stacks/<stack>.json`
+        instead of `stacks/<project>/<stack>.json`:
+        https://github.com/pulumi/pulumi/blob/v3.280.0/pkg/backend/diy/store_test.go#L28-L58
         """
         self.assertEqual(
             self._find_deleted(
