@@ -174,6 +174,122 @@ class TestStateFileFilesystem(util.TmpDirTest):
             want,
         )
 
+    def _find_deleted(self, directory, stacks_names=None):
+        util.Directory(directory).save(self._tmp_dir)
+        return [
+            state_file.stack_name
+            for state_file in pulumi_state_splitter.state_file.StateFile.find_deleted(
+                self._tmp_dir,
+                stacks_names,
+            )
+        ]
+
+    @parameterized.parameterized.expand(
+        [
+            ["file", {"stacks": {"foo": {"v1.2.json.bak": ""}}}],
+            ["directory", {"backups": {"foo": {"v1.2": {}}}}],
+        ]
+    )
+    def test_find_deleted(self, _, pulumi_dir):
+        """Testing that both leftover files and directories are found."""
+        self.assertEqual(
+            self._find_deleted({".pulumi": pulumi_dir}),
+            [pulumi_state_splitter.stored_state.StackName(project="foo", stack="v1.2")],
+        )
+
+    @parameterized.parameterized.expand([[""], [".gz"], [".zst"]])
+    def test_find_deleted_existing(self, compression_suffix):
+        """Testing that existing stacks are not considered deleted."""
+        self.assertEqual(
+            self._find_deleted(
+                {
+                    ".pulumi": {
+                        "stacks": {
+                            "foo": {
+                                f"bar.json{compression_suffix}": "",
+                                "bar.json.bak": "",
+                            }
+                        },
+                        "backups": {"foo": {"bar": {}}},
+                    }
+                }
+            ),
+            [],
+        )
+
+    @parameterized.parameterized.expand(
+        [
+            [[data.PROJECT1_STACK2], [data.PROJECT1_STACK2]],
+            [[data.PROJECT1_STACK1], []],
+            [[], []],
+        ]
+    )
+    def test_find_deleted_selected(self, stacks_names, want):
+        """Testing that only the selected deleted stacks are found."""
+        self.assertEqual(
+            self._find_deleted(data.deleted_stack_leftovers(), stacks_names),
+            want,
+        )
+
+    def test_find_deleted_legacy_layout(self):
+        """Testing that Pulumi's legacy layout is not mistaken for deleted stacks.
+
+        The legacy layout has no project level, e.g. `stacks/<stack>.json`
+        instead of `stacks/<project>/<stack>.json`:
+        https://github.com/pulumi/pulumi/blob/v3.280.0/pkg/backend/diy/store_test.go#L28-L58
+        """
+        self.assertEqual(
+            self._find_deleted(
+                {
+                    ".pulumi": {
+                        "stacks": {"dev.json": "{}", "dev.json.bak": "{}"},
+                        "backups": {"dev": {"dev.123.json": "{}"}},
+                        "history": {"dev": {"dev-123.history.json": "{}"}},
+                    }
+                }
+            ),
+            [],
+        )
+
+    def test_find_deleted_no_pulumi_dir(self):
+        """Testing `StateFile.find_deleted` without the `.pulumi` directory."""
+        self.assertEqual(self._find_deleted({}), [])
+
+    @parameterized.parameterized.expand([[None], [[data.PROJECT1_STACK2]]])
+    def test_find_ignores_deleted(self, stacks_names):
+        """Testing that `StateFile.find` does not return deleted stacks."""
+        data.deleted_stack_leftovers().save(self._tmp_dir)
+        self.assertEqual(
+            list(
+                pulumi_state_splitter.state_file.StateFile.find(
+                    self._tmp_dir, stacks_names
+                )
+            ),
+            [],
+        )
+
+    @parameterized.parameterized.expand(
+        [
+            [None, data.pulumi_metadata()],
+            [[data.PROJECT1_STACK2], data.pulumi_metadata()],
+            [[data.PROJECT1_STACK1], data.deleted_stack_leftovers()],
+        ]
+    )
+    def test_remove_deleted(self, stacks_names, want_leftovers):
+        """Testing that only the selected deleted stacks are cleaned up."""
+        existing = data.multi_stack_unsplit_deleted().merge(
+            {".pulumi": {"backups": {"test-project-1": {"test-stack-1": {"foo": ""}}}}}
+        )
+        existing.merge(data.deleted_stack_leftovers()).save(self._tmp_dir)
+        pulumi_state_splitter.state_file.StateFile.remove_deleted(
+            self._tmp_dir,
+            stacks_names,
+        )
+        existing.merge(want_leftovers).compare(
+            util.Directory.load(self._tmp_dir),
+            self,
+        )
+
     def test_load(self):
         """Testing StateFile.load."""
         state_file = pulumi_state_splitter.state_file.StateFile(
