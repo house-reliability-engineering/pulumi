@@ -1,11 +1,33 @@
 """Testing `pulumi_state_splitter.fs`."""
 
+import pathlib
+import unittest
+
+import parameterized
 import typeguard
 
 with typeguard.install_import_hook("pulumi_state_splitter"):
     import pulumi_state_splitter.fs
 
 from . import util
+
+
+class TestPathWithSuffix(unittest.TestCase):
+    """Testing `pulumi_state_splitter.fs.path_with_suffix`."""
+
+    @parameterized.parameterized.expand(
+        [
+            ["foo/bar", ".json", "foo/bar.json"],
+            ["foo/v1.2", ".json", "foo/v1.2.json"],
+            ["foo/v1.2", ".json.bak", "foo/v1.2.json.bak"],
+        ]
+    )
+    def test_path_with_suffix(self, path, suffix, want):
+        """Testing that the suffix is appended, also to names with dots."""
+        self.assertEqual(
+            pulumi_state_splitter.fs.path_with_suffix(pathlib.Path(path), suffix),
+            pathlib.Path(want),
+        )
 
 
 class TestStateFileFilesystem(util.TmpDirTest):

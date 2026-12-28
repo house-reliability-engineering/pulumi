@@ -64,10 +64,10 @@ class StateFile(pulumi_state_splitter.stored_state.StoredState):
     # including the compressed formats, which we can't load
     _STATE_SUFFIXES: ClassVar[Sequence[str]] = (".json", ".json.gz", ".json.zst")
 
-    _LEFTOVER_SUFFIXES: ClassVar[Sequence[str]] = (
-        ".json.attrs",
-        ".json.bak",
-        ".json.bak.attrs",
+    _LEFTOVER_STATEFILE_SUFFIXES: ClassVar[Sequence[str]] = (
+        ".attrs",
+        ".bak",
+        ".bak.attrs",
     )
 
     _LEFTOVER_SUBDIRS: ClassVar[Sequence[str]] = (
@@ -83,7 +83,10 @@ class StateFile(pulumi_state_splitter.stored_state.StoredState):
 
     @property
     def _leftover_files(self) -> List[pathlib.Path]:
-        return [self.path.with_suffix(suffix) for suffix in self._LEFTOVER_SUFFIXES]
+        return [
+            pulumi_state_splitter.fs.path_with_suffix(self.path, suffix)
+            for suffix in self._LEFTOVER_STATEFILE_SUFFIXES
+        ]
 
     @property
     def _leftover_dirs(self) -> List[pathlib.Path]:
@@ -135,7 +138,9 @@ class StateFile(pulumi_state_splitter.stored_state.StoredState):
                 for path in (pulumi_dir / "stacks").glob(f"*/*{suffix}")
             }
 
-        leftovers_names = names_by_suffixes(cls._LEFTOVER_SUFFIXES) | {
+        leftovers_names = names_by_suffixes(
+            f".json{suffix}" for suffix in cls._LEFTOVER_STATEFILE_SUFFIXES
+        ) | {
             pulumi_state_splitter.stored_state.StackName(
                 project=path.parent.name,
                 stack=path.name,
