@@ -64,9 +64,8 @@ class StateFile(pulumi_state_splitter.stored_state.StoredState):
     @property
     def path(self) -> pathlib.Path:
         """Path of the state file."""
-        return (
-            self.backend_dir / ".pulumi" / "stacks" / str(self.stack_name)
-        ).with_suffix(".json")
+        # not using `with_suffix`, as stack names can contain dots
+        return self.backend_dir / ".pulumi" / "stacks" / f"{self.stack_name}.json"
 
     @classmethod
     def find(
@@ -114,17 +113,6 @@ class StateFile(pulumi_state_splitter.stored_state.StoredState):
             )
             if d.exists():
                 shutil.rmtree(d)
-                for p in d.parents:
-                    if p == self.backend_dir:
-                        break
-                    pulumi_state_splitter.fs.rmdir_if_empty(p)
-
-        for d in (
-            self.path.parent,
-            self.path.parent.parent,
-            self.path.parent.parent.parent,
-        ):
-            pulumi_state_splitter.fs.rmdir_if_empty(d)
 
     def load(self):
         """Loads the contents of the state file."""
@@ -153,3 +141,15 @@ class StateFile(pulumi_state_splitter.stored_state.StoredState):
                     indent=4,
                 )
             )
+
+    @staticmethod
+    def remove_pulumi_dir(pulumi_dir: pathlib.Path):
+        """Removes `.pulumi` with its metadata files and empty directories.
+
+        Raises `OSError` if there is anything else left in it, possibly a state
+        of another stack.
+        """
+        for meta_file in (pulumi_dir / "meta.yaml", pulumi_dir / "meta.yaml.attrs"):
+            meta_file.unlink(missing_ok=True)
+        for directory, _, _ in pulumi_dir.walk(top_down=False):
+            directory.rmdir()

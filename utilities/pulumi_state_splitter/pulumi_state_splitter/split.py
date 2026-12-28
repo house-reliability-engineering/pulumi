@@ -220,10 +220,4 @@ class Unsplitter(pydantic.BaseModel):
             StateDir.split_state_file(state_file)
 
         pulumi_dir = self.backend_dir / ".pulumi"
-        if pulumi_dir.exists():
-            for fn in (
-                "meta.yaml",
-                "meta.yaml.attrs",
-            ):
-                (pulumi_dir / fn).unlink(missing_ok=True)
-            pulumi_dir.rmdir()
+        pulumi_state_splitter.state_file.StateFile.remove_pulumi_dir(pulumi_dir)
