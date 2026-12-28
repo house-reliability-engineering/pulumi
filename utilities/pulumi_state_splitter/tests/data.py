@@ -71,7 +71,7 @@ def multi_stack_unsplit() -> util.Directory:
 
 
 def deleted_stack_leftovers() -> util.Directory:
-    """Loads what `pulumi stack rm` leaves behind after `PROJECT1_STACK2`.
+    """Loads what `pulumi stack rm PROJECT1_STACK2` leaves behind.
 
     Adds the empty directories Pulumi leaves as well, as git does not store them.
     """
