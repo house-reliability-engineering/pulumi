@@ -84,15 +84,21 @@ class StateFile(pulumi_state_splitter.stored_state.StoredState):
     @property
     def _leftover_files(self) -> List[pathlib.Path]:
         return [
-            pulumi_state_splitter.fs.path_with_suffix(self.path, suffix)
+            path
             for suffix in self._LEFTOVER_STATEFILE_SUFFIXES
+            if (
+                path := pulumi_state_splitter.fs.path_with_suffix(self.path, suffix)
+            ).exists()
         ]
 
     @property
     def _leftover_dirs(self) -> List[pathlib.Path]:
         return [
-            self.backend_dir / ".pulumi" / subdir / str(self.stack_name)
+            path
             for subdir in self._LEFTOVER_SUBDIRS
+            if (
+                path := self.backend_dir / ".pulumi" / subdir / str(self.stack_name)
+            ).exists()
         ]
 
     @classmethod
@@ -167,11 +173,11 @@ class StateFile(pulumi_state_splitter.stored_state.StoredState):
             state_file.remove()
 
     def remove(self):
-        for path in (self.path, *self._leftover_files):
-            path.unlink(missing_ok=True)
+        self.path.unlink(missing_ok=True)
+        for path in self._leftover_files:
+            path.unlink()
         for path in self._leftover_dirs:
-            if path.exists():
-                shutil.rmtree(path)
+            shutil.rmtree(path)
 
     def load(self):
         """Loads the contents of the state file."""
