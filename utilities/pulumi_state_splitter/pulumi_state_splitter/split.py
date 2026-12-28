@@ -220,10 +220,4 @@ class Unsplitter(pydantic.BaseModel):
             StateDir.split_state_file(state_file)
 
         pulumi_dir = self.backend_dir / ".pulumi"
-        pulumi_state_splitter.state_file.StateFile.remove_pulumi_dir_if_unused(
-            pulumi_dir
-        )
-        if pulumi_dir.exists():
-            # There is something we did not expect, possibly a state
-            # of another stack, so failing instead of ignoring it.
-            pulumi_dir.rmdir()
+        pulumi_state_splitter.state_file.StateFile.remove_pulumi_dir(pulumi_dir)

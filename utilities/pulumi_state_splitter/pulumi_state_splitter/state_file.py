@@ -143,8 +143,13 @@ class StateFile(pulumi_state_splitter.stored_state.StoredState):
             )
 
     @staticmethod
-    def remove_pulumi_dir_if_unused(pulumi_dir: pathlib.Path):
-        """Removes `.pulumi` if only metadata and empty directories are left in it."""
+    def remove_pulumi_dir(pulumi_dir: pathlib.Path):
+        """Removes `.pulumi` with its metadata files and empty directories.
+
+        Raises `OSError` if there is anything else left in it, possibly a state
+        of another stack.
+        """
         for meta_file in (pulumi_dir / "meta.yaml", pulumi_dir / "meta.yaml.attrs"):
             meta_file.unlink(missing_ok=True)
-        pulumi_state_splitter.fs.remove_empty_dirs(pulumi_dir)
+        for directory, _, _ in pulumi_dir.walk(top_down=False):
+            directory.rmdir()
